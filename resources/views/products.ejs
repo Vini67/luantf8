@@ -1,6 +1,98 @@
-<% layout('./layouts/main') -%>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRUD de Produtos</title>
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+    <div class="container mt-5">
+        <h1>CRUD de Produtos</h1>
+        <div id="root"></div>
+    </div>
 
-<main class="container">
-    <div id="app" data-component="Products"></div>
-</main>
+    <!-- React via CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script>
+        const e = React.createElement;
+
+        function ProductCreateForm({ onCreate }) {
+            const [name, setName] = React.useState("");
+            const [price, setPrice] = React.useState("");
+
+            const parsePriceToThousand = (txt) => {
+                const n = Number(txt.replace(",", "."));
+                return isNaN(n) ? null : Math.round(n*1000);
+            };
+
+            const onSubmit = async (e) => {
+                e.preventDefault();
+                const priceInt = parsePriceToThousand(price);
+                if (priceInt === null) return alert("Preço inválido");
+
+                const resp = await fetch("/api/products", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name, price_times_thousand: priceInt }),
+                });
+                if (!resp.ok) return alert("Erro ao criar produto");
+                await resp.json();
+
+                if (onCreate) onCreate();
+                setName(""); setPrice("");
+            };
+
+            return e("div", { className: "col-12 col-lg-4 mb-3" },
+                e("form", { onSubmit },
+                    e("input", { placeholder: "Nome", value: name, onChange: (ev) => setName(ev.target.value), className:"form-control mb-2" }),
+                    e("input", { placeholder: "Preço", value: price, onChange: (ev) => setPrice(ev.target.value), className:"form-control mb-2" }),
+                    e("button", { className:"btn btn-primary", type:"submit" }, "Cadastrar")
+                )
+            );
+        }
+
+        function ProductsTwoCols() {
+            const [data, setData] = React.useState(undefined);
+
+            const fetchProducts = async () => {
+                const resp = await fetch("/api/products");
+                if (!resp.ok) return setData("error");
+                setData(await resp.json());
+            };
+
+            React.useEffect(() => { fetchProducts(); }, []);
+
+            const handleDelete = async (id) => {
+                await fetch(`/api/products/${id}`, { method: "DELETE" });
+                fetchProducts();
+            };
+
+            if (!data) return e("div", null, "Carregando produtos...");
+            if (data === "error") return e("div", null, "Erro na API.");
+
+            return e("div", null,
+                e(ProductCreateForm, { onCreate: fetchProducts }),
+                e("div", { className:"row mt-3" },
+                    data.rows.map(p =>
+                        e("div", { key: p.id, className:"col-12 col-md-6 mb-3" },
+                            e("div", { className:"card p-3" },
+                                e("div", null, `${p.name} - R$ ${(p.price_times_thousand/1000).toFixed(2)}`),
+                                e("button", { className:"btn btn-sm btn-danger mt-2", onClick: () => handleDelete(p.id) }, "Excluir")
+                            )
+                        )
+                    )
+                )
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(e(ProductsTwoCols));
+    </script>
+</body>
+</html>
+
+
 

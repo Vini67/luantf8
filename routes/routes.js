@@ -1,52 +1,26 @@
-import express from 'express';
 
-import web from './web.js';
-import fileUpload from 'express-fileupload';
-import CorsMiddleware from '../app/Http/Middlewares/CorsMiddleware.js';
-import LoginController from '../app/Http/Controllers/Api/LoginController.js';
-import path from "path";
-import ejsMate from "ejs-mate";
-import cookieParser from 'cookie-parser';
-import JwtVerifyApiMiddleware from '../app/Http/Middlewares/JwtVerifyApiMiddleware.js';
-import { apiUser } from './apiUser.js';
-import { apiProduct } from './apiProduct.js';
+import { Router } from "express";
+import { apiUser } from "./apiUser.js";
+import { apiProduct } from "./apiProduct.js";
+import web from "./web.js";
+import CorsMiddleware from "../app/Http/Middlewares/CorsMiddleware.js";
+import JwtVerifyApiMiddleware from "../app/Http/Middlewares/JwtVerifyApiMiddleware.js";
 
-export default (function () {
+const router = Router();
 
-    const app = express();
+// Rotas de usuários (com middleware JWT)
+router.use("/api/users", CorsMiddleware, JwtVerifyApiMiddleware, apiUser);
 
-    /** Usado para servir json */
-    app.use(express.json());
+// Rotas de produtos (sem JWT, para testes)
+router.use("/api/products", CorsMiddleware, apiProduct);
 
-    /** Usado para pode utilizar cookies */
-    app.use(cookieParser());
+// Rotas de views (EJS)
+router.use("/", web);
 
-    /** Usado para usar view, com a lib ejs */
-    app.engine("ejs", ejsMate)
-    app.set("view engine", "ejs");
-    app.set("views", path.join(process.cwd(), "resources/views"));
+// Página inicial (exemplo simples)
+router.get("/", (req, res) => {
+  res.render("index", { title: "CRUD de Produtos" });
+});
 
-    app.use(express.urlencoded({ extended: true }));
+export default router;
 
-    app.use(fileUpload());
-
-    // Login
-    app.post("/login", LoginController);
-
-    //Users
-    app.use("/api/users", CorsMiddleware, JwtVerifyApiMiddleware, apiUser);
-
-    //Products
-    app.use("/api/products", CorsMiddleware,/* JwtVerifyApiMiddleware,*/ apiProduct);
-
-    //// Views
-    app.use('/', web);
-
-    /** Se nenhuma rota for encontrada, 404 neles! */
-    app.use((request, response) => {
-        response.status(CONSTANTS.HTTP.NOT_FOUND).json({ error: "Not found" });
-    });
-
-    return app;
-
-})();

@@ -1,24 +1,43 @@
-import express from 'express';
-import chalk from 'chalk';
+import express from "express";
+import path from "path";
+import chalk from "chalk";
 
-import "./bootstrap/app.js"
+import "./bootstrap/app.js";
 import routes from "./routes/routes.js";
 import initRelations from "./config/sequelize_relations.js";
+import sequelize from "./config/sequelize.js";
+import ProductModel from "./app/Models/ProductModel.js";
 
-/** Iniciar roteador */
 const app = express();
 
-/** Inicializar rotas  */
+app.set("view engine", "ejs");
+app.set("views", path.join(process.cwd(), "resources/views"));
+app.use(express.static(path.join(process.cwd(), "resources/public")));
+app.use(express.json());
+
+// Rotas principais
 app.use("/", routes);
 
+// Inicializar relações do Sequelize
 initRelations();
 
 const nodePort = 3000;
 
-/** Escolher as portas baseado se foi inicializado com ou sem nginx */
-const webPort = process.env.IS_CONTAINER ? 8080 : nodePort;
+app.listen(nodePort, async () => {
+  console.log(chalk.green(`Servidor rodando: http://localhost:${nodePort}`));
+  console.log(chalk.yellow(`Swagger docs: http://localhost:${nodePort}/docs`));
 
-app.listen(nodePort, () => {
-    console.log(chalk.green(`Servidor: http://localhost:${webPort}`));
-    console.log(chalk.yellow(`Apis Swagger: http://localhost:${webPort}/docs`));
+  try {
+    await sequelize.authenticate();
+    console.log("✅ Conectado ao banco de dados!");
+
+    await ProductModel.sync({ alter: true });
+    console.log("✅ Tabela 'products' verificada/criada!");
+  } catch (err) {
+    console.error("❌ Erro ao conectar ao banco:", err);
+  }
 });
+
+
+
+

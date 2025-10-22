@@ -1,14 +1,35 @@
-import dotenv from 'dotenv';
-import constants from './constants.js';
-import helpers from './helpers.js';
+import express from "express";
+import fileUpload from "express-fileupload";
+import cookieParser from "cookie-parser";
+import ejsMate from "ejs-mate";
+import path from "path";
+import chalk from "chalk";
 
-/** Init .env file */
-dotenv.config();
+import routes from "../routes/routes.js";
 
-/** Inserir as constantes globalmente */
-globalThis.CONSTANTS = constants;
+const app = express();
 
-/** Inserir os helpers globalmente */
-Object.entries(helpers).forEach(([nome, funcao]) => {
-    globalThis[nome] = funcao;
+// 🔧 Middlewares
+app.use(express.json());
+app.use(cookieParser());
+app.use(express.urlencoded({ extended: true }));
+app.use(fileUpload());
+
+// 🔧 View Engine (EJS)
+app.engine("ejs", ejsMate);
+app.set("view engine", "ejs");
+app.set("views", path.join(process.cwd(), "resources/views"));
+
+// 🔧 Arquivos estáticos (js/css)
+app.use(express.static(path.join(process.cwd(), "resources/public")));
+
+// 🔧 Rotas
+app.use("/", routes);
+
+// 🔧 Rota 404 padrão
+app.use((req, res) => {
+  res.status(404).json({ error: "Not found" });
 });
+
+// 🔧 Exporta app
+export default app;
